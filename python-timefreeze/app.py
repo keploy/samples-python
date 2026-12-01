@@ -53,7 +53,7 @@ def token_required(f):
 @app.route('/login', methods=['POST'])
 def login_user():
     auth = request.json
-    if not auth or not auth.get('username') or not auth.get('password'):
+    if not isinstance(auth, dict) or not auth.get('username') or not auth.get('password'):
         return jsonify({'message': 'Could not verify, missing username or password'}), 401
 
     username = auth['username']
@@ -134,6 +134,8 @@ def delete_item(current_user, id):
 @app.route('/register', methods=['POST'])
 def register_user():
     data = request.get_json()
+    if not isinstance(data, dict):
+        return jsonify({'message': 'Request body must be a JSON object'}), 400
     username = data.get('username')
     password = data.get('password')
 
