@@ -18,7 +18,8 @@
 #     site-packages will pick the rcfile up; combined with `parallel
 #     = true` and `sigterm = true` in the rcfile, this gives us
 #     real per-worker line coverage that flushes on SIGTERM.
-FROM doccano/doccano:backend
+# Same pinned digest as Dockerfile (see the note there).
+FROM doccano/doccano:backend@sha256:d667c1d7fd3353098ffd1aa78c8d67348ffba9619f2638bd83db58faad4b5db5
 
 USER root
 RUN pip install --no-cache-dir 'coverage[toml]==7.6.1'
