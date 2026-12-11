@@ -24,25 +24,54 @@ This application is a simple employee management API built using Python's Sanic 
 
 Before you begin, ensure you have the following installed:
 
-- **Python 3.x**: The programming language used for this application. You can download it from [python.org](https://www.python.org/downloads/).
+- **Python 3.12 or 3.13**: The programming language used for this application. You can download it from [python.org](https://www.python.org/downloads/).
 - **PostgreSQL**: The database system used for storing employee data. You can download it from [postgresql.org](https://www.postgresql.org/download/).
 
 ## Installation 📥
 
-Once you have the prerequisites set up, follow these steps:
+Once you have Python and PostgreSQL set up, follow these steps:
 
-1. Clone the repository:
+1. Clone the repository and enter this sample's directory:
 
    ```bash
-   git clone https://github.com/keploy/sample-python.git
-   cd sample-python
-Install the required Python packages:
+   git clone https://github.com/keploy/samples-python.git
+   cd samples-python/sanic-postgres
+   ```
 
-```bash
-pip install -r requirements.txt
-```
+2. Install the sample's Python dependencies:
 
-Set up your PostgreSQL database and update the connection settings in your application as needed.
+   ```bash
+   python3.12 -m venv .venv   # or python3.13
+   source .venv/bin/activate
+   python -m pip install -r requirements.txt
+   ```
+
+3. Create a PostgreSQL database and table, then point `DATABASE_URL` at it:
+
+   ```bash
+   export PG_URL="postgresql://<user>:<password>@localhost:5432"
+   psql "$PG_URL/postgres" -c "CREATE DATABASE employees"
+   export DATABASE_URL="$PG_URL/employees"
+   psql "$DATABASE_URL" <<'SQL'
+   CREATE TABLE employees (
+       id SERIAL PRIMARY KEY,
+       first_name TEXT NOT NULL,
+       last_name TEXT NOT NULL,
+       email TEXT NOT NULL,
+       position TEXT NOT NULL,
+       salary DOUBLE PRECISION NOT NULL,
+       date_hired DATE NOT NULL DEFAULT CURRENT_DATE
+   );
+   SQL
+   ```
+
+   Replace `<user>` and `<password>` with your PostgreSQL credentials. That user needs permission to create databases (the default `postgres` superuser has it). If the password contains characters such as `@` or `/`, URL-encode them (`@` becomes `%40`, `/` becomes `%2F`). If your PostgreSQL server uses a different host or port, change `PG_URL` to match.
+
+4. Start the server (it listens on port 8000), then run the API examples below from another terminal. Stop it with Ctrl+C before running `keploy record`, which starts the server itself:
+
+   ```bash
+   python3 server.py
+   ```
 
 Install the latest Keploy binary:
 
@@ -54,11 +83,6 @@ Add alias for Keploy:
 
 ```bash
 alias keploy='sudo docker run --pull always --name keploy-v2 -p 16789:16789 --privileged --pid=host -it -v "$(pwd)":/files -v /sys/fs/cgroup:/sys/fs/cgroup -v /sys/kernel/debug:/sys/kernel/debug -v /sys/fs/bpf:/sys/fs/bpf -v /var/run/docker.sock:/var/run/docker.sock -v '"$HOME"'/.keploy-config:/root/.keploy-config -v '"$HOME"'/.keploy:/root/.keploy --rm ghcr.io/keploy/keploy'
-```
-Install the dependencies:
-
-```bash
-pip3 install -r requirements.txt
 ```
 API Endpoints
 Create Employee
