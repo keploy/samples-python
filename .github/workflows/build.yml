@@ -1,0 +1,52 @@
+name: Build Python Sample Projects
+
+# Smoke-build matrix over every sample, modelled on samples-go's
+# build.yml: each top-level sample directory gets its requirements
+# installed (when it declares any) and byte-compiled, so a sample
+# that stops installing or stops parsing fails here instead of
+# surprising the next contributor (or keploy's own CI, which clones
+# this repo). doccano-django additionally has its own end-to-end
+# lane (doccano-django.yml); this workflow only smoke-builds it.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          # Latest stable on purpose (mirrors samples-go's 'stable'
+          # Go): the point is the signal that samples still install
+          # and compile on the current toolchain.
+          python-version: '3.x'
+
+      - name: Install and compile every sample
+        run: |
+          set -e
+          for dir in */; do
+            dir_name="${dir%/}"
+            case "$dir_name" in
+              .github|scripts) continue ;;
+            esac
+            # Only directories that carry Python code are samples;
+            # anything else (assets, docs-only folders) is skipped.
+            if ! find "$dir" -maxdepth 2 -name '*.py' -print -quit | grep -q .; then
+              continue
+            fi
+            echo "== $dir_name"
+            for req in $(find "$dir" -maxdepth 2 -name 'requirements*.txt' | sort); do
+              echo "   pip install -r $req"
+              pip install -r "$req"
+            done
+            python -m compileall -q "$dir"
+            echo "   OK"
+          done
