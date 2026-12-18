@@ -1,158 +1,160 @@
-# Flask + SQLite Sample App with Keploy Integration
+# Flask + SQLite Sample App with Keploy
 
-This is a simple **Student Management REST API** built using Python's Flask framework and SQLite for storage. It demonstrates basic **CRUD operations** (Create, Read, Update, Delete) and showcases how to write **API tests with [Keploy](https://keploy.io)** by auto-capturing HTTP calls as test cases.
-
----
-
-## 🚀 Features
-
-- 🧑 Add, retrieve, update, and delete students
-- 💾 Uses SQLite — no external DB setup required
-- 🔌 RESTful API with JSON input/output
-- ✅ Auto-generate test cases using [Keploy CLI](https://docs.keploy.io)
-- 🔄 Replay & validate API responses with Keploy
+A minimal **Student Management REST API** built with Flask, Flask-SQLAlchemy, and SQLite, demonstrating input validation, pagination/filtering, unit tests, and **API record-and-replay testing with [Keploy](https://keploy.io)**.
 
 ---
 
-## 📦 Tech Stack
+## Tech Stack
 
-- **Flask** — Lightweight web framework
-- **Flask-SQLAlchemy** — ORM for SQLite
-- **SQLite** — Built-in relational DB
-- **Keploy** — Testing toolkit for API auto-mocking and regression testing
+- **Flask** (`3.1.3`) & **Flask-SQLAlchemy** (`3.1.1`)
+- **SQLite** (local file DB, zero external setup)
+- **python-dotenv** (`1.2.4`) for optional `.env` configuration (`DATABASE_URI`, `PORT`)
+- **Keploy** for recording and replaying API test cases
 
 ---
 
-## 🛠 Installation
+## Endpoints
 
-1. **Clone the repository**
+| Method   | Endpoint         | Description |
+| -------- | ---------------- | ----------- |
+| `GET`    | `/`              | Welcome response (`{"success": true, "message": "Flask Student API"}`) |
+| `GET`    | `/health`        | Readiness probe (`{"success": true, "status": "ok"}`) |
+| `GET`    | `/students`      | List students (`page`, `per_page`, `name`, `age`, `sort`, `order`) |
+| `GET`    | `/students/<id>` | Fetch a single student by ID |
+| `POST`   | `/students`      | Create a student (`{"name": str, "age": int}`) |
+| `PUT`    | `/students/<id>` | Partially or fully update a student (`name` and/or `age`) |
+| `DELETE` | `/students/<id>` | Delete a student by ID |
+
+---
+
+## Setup & Run
+
+1. **Clone and set up a virtual environment**
+
 ```bash
 git clone https://github.com/<your-username>/samples-python.git
 cd samples-python/flask-sqlite
-```
 
-2. Set up virtual environment (optional)
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-3. Install Dependencies
-   
-```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
-4. Run the Flask app
+
+2. **Configure `.env` (optional)**
 
 ```bash
+# Default DB is sqlite:///students.db
+DATABASE_URI=sqlite:///students.db
+PORT=5000
+```
+
+3. **Run the app** (with your virtual environment activated):
+
+```bash
+source .venv/bin/activate   # if not already active
 python app.py
 ```
+
+For production deployments, serve `app:app` using a WSGI server (such as Gunicorn or Waitress) instead of `app.run()`.
+
 ---
 
-## API Endpoints
+## Running Unit Tests
 
 ```bash
-
-| Method | Endpoint         | Description          |
-| ------ | ---------------- | -------------------- |
-| GET    | `/students`      | Get all students     |
-| POST   | `/students`      | Add a new student    |
-| PUT    | `/students/<id>` | Update student by ID |
-| DELETE | `/students/<id>` | Delete student by ID |
-
+python -m unittest discover -s tests -v
 ```
+
 ---
 
-## Sample Curl Commands
+## Running Keploy Tests (Linux)
 
-http://localhost:5000/
-```json
-{
-    "message": "Flask Student API"
-}
-```
+### 1. Install Keploy CLI
 
-
-### Add a student
+Requires Linux kernel `5.10+` and `curl` (no installer script is left in the repo):
 
 ```bash
+source /dev/stdin <<<"$(curl -fsSL https://keploy.io/install.sh || echo 'echo Keploy installer download failed >&2; return 1')"
+keploy --version
+```
+
+### 2. Record API Tests
+
+Reset any existing SQLite DB so auto-increment IDs start at `1`, start Keploy in record mode, and drive traffic with `curl` (avoid browser requests so browser cookies are not captured):
+
+```bash
+source .venv/bin/activate
+rm -rf instance
+sudo -E env PATH="$PATH" keploy record -c "python app.py"
+```
+
+In a second terminal:
+
+```bash
+curl http://localhost:5000/
+curl http://localhost:5000/health
+curl http://localhost:5000/students
+
 curl -X POST http://localhost:5000/students \
      -H "Content-Type: application/json" \
      -d '{"name": "Alice", "age": 21}'
-```
-# Get all students
-curl http://localhost:5000/students
 
+curl -X POST http://localhost:5000/students \
+     -H "Content-Type: application/json" \
+     -d '{"name": "Bob", "age": 22}'
 
+curl "http://localhost:5000/students?page=1&per_page=5&name=ali&age=21&sort=name&order=asc"
+curl http://localhost:5000/students/1
 
-# Update student
 curl -X PUT http://localhost:5000/students/1 \
      -H "Content-Type: application/json" \
      -d '{"name": "Alice Updated", "age": 22}'
 
-# Delete student
 curl -X DELETE http://localhost:5000/students/1
-
+curl -X DELETE http://localhost:5000/students/2
 ```
+
+Stop recording with `Ctrl+C`.
+
+### 3. Replay & Test
+
+Reset `instance/` before replaying so the database matches the clean starting state from recording:
+
+```bash
+source .venv/bin/activate
+rm -rf instance
+sudo -E env PATH="$PATH" keploy test -c "python app.py" --delay 10
+```
+
+### 4. Test Summary & HTML Report
+
+![Keploy Test Run Summary](assets/summary.png)
+
+After running `keploy test`, view the generated HTML report at [keploy/reports/test-run-0/report.html](keploy/reports/test-run-0/report.html):
+
+```bash
+# Open directly in your browser
+xdg-open keploy/reports/test-run-0/report.html
+
+# Or serve locally and visit http://localhost:8080/test-run-0/report.html
+python3 -m http.server 8080 --directory keploy/reports
+```
+
 ---
-
-## Running Keploy Tests
-
-Step 1: Record Tests
-Start Keploy in record mode:
-
-```bash
-keploy record --command "python app.py"
-```
-Send some API requests via curl or Postman to generate test cases.
-
-Step 2: Replay Tests
-After recording, stop the app and run:
-
-```bash
-keploy test --command "python app.py"
-```
-> Keploy will replay the previously captured requests and validate responses.
 
 ## Folder Structure
 
-```bash
+```text
 flask-sqlite/
-├── app.py               # Flask app entry point
-├── models.py            # Student model
-├── requirements.txt     # Python dependencies
-├── keploy.yml           # Keploy config file
-├── keploy/              # Auto-generated test cases
-└── README.md            # You are here!
+├── app.py               # Flask app, routes, validation, pagination, error handling
+├── models.py            # Student SQLAlchemy model & check constraints
+├── tests/
+│   └── test_app.py      # Unit & API tests
+├── requirements.txt     # Pinned dependencies
+├── .coveragerc          # Coverage config
+├── keploy.yml           # Keploy config (ignores dynamic Date/Server headers)
+├── keploy/              # Recorded Keploy tests & local reports
+├── assets/
+│   └── summary.png      # Keploy test run summary screenshot
+└── README.md
 ```
----
-
-## Contributing
-> Want to improve or add another example (e.g. FastAPI, SQLModel, etc.)? Contributions are welcome! Fork this repo, create your example folder, and submit a PR.
-
-## About Keploy
-Keploy is a developer-friendly open-source testing toolkit that auto-generates test cases from API calls in real-time and replays them to catch regressions — without writing any test code.
-
-> Built with ❤️ for the Open Source Community.
-
-| Stage   | Improvement Type             | Description                                 |
-| ------- | ---------------------------- | ------------------------------------------- |
-| Stage 1 | Validation & Pagination      | Add search, filter, pagination for students |
-| Stage 2 | Security                     | Add authentication, role-based access       |
-| Stage 3 | Code Quality                 | Integrate Marshmallow/Pydantic, add tests   |
-| Stage 4 | Documentation & Deployment   | Add Swagger, Dockerize, CI/CD pipeline      |
-| Stage 5 | Frontend & Realtime Features | Build React UI, add WebSocket updates       |
-
----
-
-#### Stage 1
-
-Get End points
-
-/students?page=1&per_page=5 — Gets first 5 students.
-
-/students?name=John — Filters students whose names contain "John".
-
-/students?age=20 — Filters students aged 20.
-
-/students?page=2&per_page=3&name=ann — Combination.

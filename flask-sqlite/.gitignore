@@ -11,6 +11,9 @@ instance/
 keploy/reports/
 
 # Coverage reports
+.coverage
+.coverage.*
+.coverage.keploy
 coverage.*
 *.cover
 .hypothesis/
