@@ -1,0 +1,5 @@
+[run]
+# Omit system site packages and flush coverage data when Keploy stops the app via SIGTERM.
+omit =
+    /usr/*
+sigterm = true
