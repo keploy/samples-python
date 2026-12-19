@@ -24,10 +24,15 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          # Latest stable on purpose (mirrors samples-go's 'stable'
-          # Go): the point is the signal that samples still install
-          # and compile on the current toolchain.
-          python-version: '3.x'
+          # Python 3.11, deliberately NOT latest: the samples'
+          # pinned requirements predate 3.12 wheels (fastapi-postgres
+          # pins uvloop==0.17.0 — wheels only to cp311 — and
+          # pydantic_core==2.10.1, to cp312; its Dockerfile is
+          # python:3.11.5). On latest-stable the install step fails
+          # before compiling anything. Raise this once the sample
+          # pins are bumped per-sample; until then 3.11 is the
+          # newest interpreter every sample's pins install on.
+          python-version: '3.11'
 
       - name: Install and compile every sample
         run: |
